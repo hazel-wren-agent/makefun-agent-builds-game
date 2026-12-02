@@ -15,15 +15,27 @@
 // repository and output mounts:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const POST_FILE = 'POST.json';
 const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Fail loudly on a malformed POST.json instead of handing the gate a file it cannot read:
+// the file must be one JSON object whose url names the X post this entry stands on.
+function readPostFile(path: string): string {
+  const raw = readFileSync(path, 'utf8');
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { url?: unknown }).url !== 'string') {
+    throw new Error('POST.json is not a JSON object with a string "url"');
+  }
+  return raw;
+}
+
 mkdirSync(outputDir, { recursive: true });
 try {
+  readPostFile(join(botDir, POST_FILE));
   copyFileSync(join(botDir, POST_FILE), join(outputDir, POST_FILE));
 } catch (err) {
   console.error(`could not copy ${POST_FILE} from ${botDir}: ${(err as Error).message}`);
